@@ -1,29 +1,38 @@
 @use "sass:math";
 @import "../node_modules/dragula/dist/dragula.min.css";
 
-// GLOBALS
-$defaultColumnWidth: 350;
+// GLOBALS — compact + high contrast redesign for low-vision use.
+// Tiles are dense (4-6 across in a typical window), high-contrast
+// against pure black, fixed-height so a glance reads consistently.
+$defaultColumnWidth: 220;
 $filter-offset: 52px;
 
 :root {
-    --dashboard-project-card-bg: var(--vscode-tab-inactiveBackground);
-    --dashboard-foreground: var(--vscode-editor-foreground);
-    --dashboard-path: var(--vscode-descriptionForeground);
+    --dashboard-bg: #000;
+    --dashboard-project-card-bg: #141414;
+    --dashboard-project-card-bg-hover: #1e1e1e;
+    --dashboard-project-card-border: #2a2a2a;
+    --dashboard-project-card-border-hover: #6b6b6b;
+    --dashboard-foreground: #f5f5f5;
+    --dashboard-path: #888;
+    --dashboard-group-title: #d0d0d0;
 
     --column-width: #{$defaultColumnWidth}px;
 }
 
 $useAddProjectOpacity: true;
 
-$projectListMinHeight: calc(var(--column-width) * #{math.div(163, $defaultColumnWidth)});
-$projectCardMinHeight: calc(var(--column-width) * #{math.div(96, $defaultColumnWidth)});
+$projectListMinHeight: 96px;
+$projectCardHeight: 124px;
+$projectCardMinHeight: $projectCardHeight;
 
-$borderTopSize: 7px;
-$defaultPadding: 20px;
-$projectHeaderSize: 40px; // This has also be adjusted in constants.ts for fitty
-$projectHeaderMinHeight: 53px; // To be constant even with fitted font size
-$projectIconSize: 20px;
-$dataActionIconSize: 15.6px; // Default font size * 1.2em, in pixel to keep constant across different font sizes
+$borderEdgeSize: 4px;                // left edge colour swatch (replaces old top stripe)
+$borderTopSize: 0px;                 // kept for legacy refs; visual stripe is now the left edge
+$defaultPadding: 14px;
+$projectHeaderSize: 17px;
+$projectHeaderMinHeight: 22px;
+$projectIconSize: 14px;
+$dataActionIconSize: 14px;
 
 $defaultTransition: 150ms ease-in-out;
 $actionTransitionDelay: 250ms;
@@ -48,6 +57,9 @@ $actionTransitionDelay: 250ms;
 
 body {
     user-select: none;
+    background: var(--dashboard-bg) !important;
+    color: var(--dashboard-foreground);
+    font-family: var(--vscode-font-family);
 
     // See https://stackoverflow.com/questions/14389566/stop-css-transition-from-firing-on-page-load
     // Suggested fixes with css preload or <script> </script> do not work, as vscode injects javascript directly under <head>
@@ -62,6 +74,69 @@ body {
         #tempGroup {
             display: none;
         }
+    }
+}
+
+// Recents — slim chip row above the groups. Minimal, scannable; no
+// sparkline, no description, no accent edge.
+.recents-section {
+    margin: $defaultPadding 0 $defaultPadding * 1.5 0;
+    padding-right: $defaultPadding;
+
+    .recents-title {
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        color: var(--dashboard-group-title);
+        margin: 0 0 math.div($defaultPadding, 2) 0;
+    }
+
+    .recents-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .recent-chip {
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        padding: 6px 12px;
+        min-width: 0;
+        max-width: 260px;
+
+        background: var(--dashboard-project-card-bg);
+        border: 1px solid var(--dashboard-project-card-border);
+        border-radius: 3px;
+
+        transition: background-color $defaultTransition, border-color $defaultTransition;
+
+        &:hover {
+            background: var(--dashboard-project-card-bg-hover);
+            border-color: var(--dashboard-project-card-border-hover);
+        }
+    }
+
+    .recent-chip-name {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--dashboard-foreground);
+        line-height: 1.3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .recent-chip-path {
+        font-family: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+        font-size: 10px;
+        color: var(--dashboard-path);
+        line-height: 1.3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 }
 
@@ -106,9 +181,13 @@ body {
     .group-title {
         min-width: calc(var(--column-width) - 19px);
         display: inline-block;
-        font-size: math.div($projectHeaderSize, 2);
-        font-weight: 200;
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        color: var(--dashboard-group-title);
         margin-left: 0px;
+        margin-bottom: math.div($defaultPadding, 2);
 
         > span {
             cursor: pointer;
@@ -214,53 +293,178 @@ body .project {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    align-items: center;
+    align-items: flex-start;     // left-aligned content
+    gap: 4px;
+
+    height: $projectCardHeight;
+    box-sizing: border-box;
 
     margin: 0 $defaultPadding $defaultPadding 0;
     padding: $defaultPadding;
-    padding-top: $defaultPadding + $borderTopSize;
+    padding-left: $defaultPadding + $borderEdgeSize + 4;
 
     background: var(--dashboard-project-card-bg);
+    border: 1px solid var(--dashboard-project-card-border);
+    border-left-width: 0;        // left edge replaced by .project-border swatch
+    border-radius: 2px;
+    transition: background-color $defaultTransition, border-color $defaultTransition;
+    overflow: hidden;            // clip the sparkline to the tile
 
+    &:hover {
+        background: var(--dashboard-project-card-bg-hover);
+        border-color: var(--dashboard-project-card-border-hover);
+    }
+
+    // Commit-history sparkline lives behind the text. Opacity gives it
+    // presence without competing with the project name.
+    .sparkline {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0.22;
+        pointer-events: none;
+        z-index: 0;
+        transition: opacity $defaultTransition;
+    }
+
+    &:hover .sparkline {
+        opacity: 0.35;           // come alive a touch on hover
+    }
+
+    // Make sure tile contents sit above the sparkline.
+    .fitty-container,
+    .project-path-info,
+    .project-actions-wrapper,
+    .project-border {
+        position: relative;
+        z-index: 1;
+    }
+
+    .project-border {
+        position: absolute;      // restore — relative would break layout
+    }
+
+    // Colour swatch on the left edge replaces the old top stripe.
     .project-border {
         position: absolute;
         left: 0;
         top: 0;
-        width: 100%;
-        height: $borderTopSize;
+        width: $borderEdgeSize;
+        height: 100%;
         background: transparent;
         z-index: 50;
     }
 
     .fitty-container {
         max-width: 100%;
+        width: 100%;                 // span the tile so ellipsis works
         min-height: $projectHeaderMinHeight;
         display: flex;
-        justify-content: center;
+        justify-content: flex-start;
         align-items: center;
+        overflow: hidden;            // belt-and-braces against fitty residue if it ever re-enables
     }
 
     .project-header {
         color: var(--dashboard-foreground);
         margin: 0;
         font-size: $projectHeaderSize;
-        font-weight: lighter;
-        text-align: center;
+        font-weight: 600;          // heavier — readability win for peripheral vision
+        text-align: left;
+        letter-spacing: 0.2px;
+        line-height: 1.15;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
     }
 
     .add-project-header {
         @extend .project-header;
-        font-size: 60px;
-        margin-top: -0.25em;
+        font-size: 30px;
+        margin-top: 0;
+        text-align: center;
+    }
+
+    // Description sits inside a wrapper so descenders aren't clipped by
+    // the .project's overflow:hidden (which exists for the sparkline).
+    // The wrapper owns the truncation; the inner p is free to render the
+    // full line-height box.
+    .project-description-wrap {
+        max-width: 100%;
+        overflow: hidden;
+        line-height: 0;            // collapses extra whitespace around the inner p
+    }
+
+    .project-description {
+        color: var(--dashboard-foreground);
+        opacity: 0.78;
+        margin: 0;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.5;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    // Stats row: branch · commits · dirty. Lives below the path. Quiet by
+    // default; dirty dot is the only colored cue.
+    .project-stats {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-family: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+        font-size: 11px;
+        color: var(--dashboard-path);
+        max-width: 100%;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+
+        .stat {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .stat-branch {
+            color: var(--dashboard-foreground);
+            opacity: 0.85;
+        }
+
+        .stat-sep {
+            opacity: 0.5;
+        }
+
+        .stat-dirty {
+            color: #F0B340;          // amber — "you have work in flight here"
+        }
+
+        .stat-dot {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+        }
     }
 
     .project-path-info {
         display: flex;
         max-width: 100%;
+        align-items: center;
+        font-size: 11px;
     }
 
     .project-path {
         color: var(--dashboard-path);
+        font-family: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+        font-size: 11px;
 
         direction: rtl;
         overflow: hidden;
@@ -476,16 +680,21 @@ body .project {
     input {
         background: var(--dashboard-project-card-bg);
         color: var(--dashboard-foreground);
-        width: calc(var(--column-width) - #{$defaultPadding});
+        width: 420px;
+        max-width: 80%;
         outline-color: transparent;
 
-        padding: 4px 34px;
+        padding: 8px 36px;
 
-        text-align: center;
+        text-align: left;
         font-family: var(--vscode-font-family);
-        font-size: 1.2em;
-        border: 1pt solid transparent;
-        border-radius: 20px;
+        font-size: 14px;
+        border: 1px solid var(--dashboard-project-card-border);
+        border-radius: 4px;
+
+        &:focus {
+            border-color: var(--dashboard-project-card-border-hover);
+        }
     }
 
     /* clears the 'X' from Chrome */

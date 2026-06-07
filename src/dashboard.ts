@@ -1,7 +1,7 @@
 'use strict';
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { Project, GroupOrder, Group, ProjectRemoteType, getRemoteType, DashboardInfos, ProjectOpenType, ReopenDashboardReason, ProjectPathType, sanitizeProjectName } from './models';
+import { Project, GroupOrder, Group, ProjectRemoteType, getRemoteType, DashboardInfos, ProjectOpenType, ReopenDashboardReason, ProjectPathType, sanitizeProjectName, RecentItem, GitStats } from './models';
 import { getSidebarContent, getDashboardContent } from './webview/webviewContent';
 import { USE_PROJECT_COLOR, PREDEFINED_COLORS, StartupOptions, USER_CANCELED, FixedColorOptions, RelevantExtensions, SSH_REGEX, REMOTE_REGEX, SSH_REMOTE_PREFIX, REOPEN_KEY, WSL_DEFAULT_REGEX } from './constants';
 import { execSync } from 'child_process';
@@ -15,7 +15,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     class SidebarDummyDashboardViewProvider implements vscode.WebviewViewProvider {
 
-        public static readonly viewType = "projectDashboard.dashboard";
+        public static readonly viewType = "welcomeDashboard.dashboard";
 
         private _view?: vscode.WebviewView;
 
@@ -54,34 +54,34 @@ export function activate(context: vscode.ExtensionContext) {
         relevantExtensionsInstalls: {
             remoteSSH: false,
         },
-        get config() { return vscode.workspace.getConfiguration('dashboard') },
+        get config() { return vscode.workspace.getConfiguration('welcomeDashboard') },
         get otherStorageHasData() { return projectService.otherStorageHasData() },
     };
 
-    const openCommand = vscode.commands.registerCommand('dashboard.open', () => {
+    const openCommand = vscode.commands.registerCommand('welcomeDashboard.open', () => {
         showDashboard();
     });
 
-    const addProjectCommand = vscode.commands.registerCommand('dashboard.addProject', async () => {
+    const addProjectCommand = vscode.commands.registerCommand('welcomeDashboard.addProject', async () => {
         await addProject();
     });
 
-    const removeProjectCommand = vscode.commands.registerCommand('dashboard.removeProject', async () => {
+    const removeProjectCommand = vscode.commands.registerCommand('welcomeDashboard.removeProject', async () => {
         await removeProjectPerCommand();
     });
 
-    const editProjectsManuallyCommand = vscode.commands.registerCommand('dashboard.editProjects', async () => {
+    const editProjectsManuallyCommand = vscode.commands.registerCommand('welcomeDashboard.editProjects', async () => {
         await editProjectsManuallyPerCommand();
     });
 
-    const addGroupCommand = vscode.commands.registerCommand('dashboard.addGroup', async () => {
+    const addGroupCommand = vscode.commands.registerCommand('welcomeDashboard.addGroup', async () => {
         await addGroup();
     });
 
-    const removeGroupCommand = vscode.commands.registerCommand('dashboard.removeGroup', async () => {
+    const removeGroupCommand = vscode.commands.registerCommand('welcomeDashboard.removeGroup', async () => {
         await removeGroupPerCommand();
     });
-    const addProjectsFromFolderCommand = vscode.commands.registerCommand('dashboard.addProjectsFromFolder', async () => {
+    const addProjectsFromFolderCommand = vscode.commands.registerCommand('welcomeDashboard.addProjectsFromFolder', async () => {
         await addProjectsFromFolder();
     });
 
@@ -94,7 +94,7 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(addProjectsFromFolderCommand);
 
     vscode.workspace.onDidChangeConfiguration(event => {
-        if (event.affectsConfiguration("dashboard.storeProjectsInSettings")) {
+        if (event.affectsConfiguration("welcomeDashboard.storeProjectsInSettings")) {
             checkDataMigration(true);
         }
     });
@@ -157,12 +157,15 @@ export function activate(context: vscode.ExtensionContext) {
         }
     }
 
-    function showDashboard() {
+    async function showDashboard() {
         var columnToShowIn = vscode.window.activeTextEditor ? vscode.window.activeTextEditor.viewColumn : null;
         var projects = projectService.getGroups();
 
+        const recents = await getRecents();
+        const infosWithSparklines = { ...dashboardInfos, gitStats: buildGitStatsMap(projects), recents };
+
         if (instance) {
-            instance.webview.html = getDashboardContent(context, instance.webview, projects, dashboardInfos);
+            instance.webview.html = getDashboardContent(context, instance.webview, projects, infosWithSparklines);
             instance.reveal(columnToShowIn);
         } else {
             var panel = vscode.window.createWebviewPanel(
@@ -178,7 +181,7 @@ export function activate(context: vscode.ExtensionContext) {
             );
             panel.iconPath = vscode.Uri.file(path.join(context.extensionPath, 'media', 'icon.svg'));
 
-            panel.webview.html = getDashboardContent(context, panel.webview, projects, dashboardInfos);
+            panel.webview.html = getDashboardContent(context, panel.webview, projects, infosWithSparklines);
 
             // Reset when the current panel is closed
             panel.onDidDispose(() => {
@@ -238,6 +241,12 @@ export function activate(context: vscode.ExtensionContext) {
                     case 'collapse-group':
                         groupId = e.groupId as string;
                         await collapseGroup(groupId);
+                        break;
+                    case 'open-recent':
+                        const recentPath = e.path as string;
+                        if (recentPath) {
+                            await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(recentPath));
+                        }
                         break;
                 }
             });
@@ -545,7 +554,7 @@ export function activate(context: vscode.ExtensionContext) {
         showDashboard();
     }
 
-    async function queryProjectFields(groupId: string = null, isEditing: boolean, projectTemplate: { name?: string, path?: string, color?: string } = null): Promise<[Project, string]> {
+    async function queryProjectFields(groupId: string = null, isEditing: boolean, projectTemplate: { name?: string, path?: string, color?: string, description?: string } = null): Promise<[Project, string]> {
         // For editing a project: Ignore Group selection and take it from template
         var selectedGroupId: string, projectPath: string, defaultProjectName: string;
         var groupWasNewlyCreated = false;
@@ -612,6 +621,19 @@ export function activate(context: vscode.ExtensionContext) {
             // Color
             var color = isEditing ? projectTemplate.color : await queryProjectColor(isEditing, projectTemplate);
 
+            // Description (optional, one short sentence).
+            var defaultDescription = isEditing ? (projectTemplate.description || '') : '';
+            var description = await vscode.window.showInputBox({
+                value: defaultDescription,
+                valueSelection: defaultDescription ? [0, defaultDescription.length] : undefined,
+                placeHolder: 'Optional one-line description (press Enter to skip)',
+                prompt: 'Description (optional)',
+                ignoreFocusOut: true,
+            });
+            // showInputBox returns undefined on Esc; treat as cancel only when editing wasn't initiated
+            // by the user, but here Esc just means "skip", so coerce to empty.
+            description = (description || '').trim();
+
             //Test if Git Repo
             let isGitRepo = isFolderGitRepo(projectPath);
 
@@ -619,6 +641,7 @@ export function activate(context: vscode.ExtensionContext) {
             let project = new Project(projectName, projectPath);
             project.color = color;
             project.isGitRepo = isGitRepo;
+            if (description) project.description = description;
 
             return [project, selectedGroupId];
         } catch (e) {
@@ -1081,6 +1104,104 @@ export function activate(context: vscode.ExtensionContext) {
         } catch (e) {
             return false;
         }
+    }
+
+    // Per-repo git stats: sparkline, branch, commit count in window, dirty
+    // file count. Cached in memory for 5 minutes. A null cache entry means
+    // the previous fetch failed (not a git repo, etc) — avoids retry spam.
+    const SPARKLINE_WEEKS = 12;
+    const STATS_TTL_MS = 5 * 60 * 1000;
+    const statsCache = new Map<string, { data: GitStats | null; ts: number }>();
+
+    function getGitStats(fPath: string): GitStats | null {
+        const now = Date.now();
+        const cached = statsCache.get(fPath);
+        if (cached && now - cached.ts < STATS_TTL_MS) {
+            return cached.data;
+        }
+        const opts: any = { encoding: 'utf8', timeout: 1500, stdio: ['ignore', 'pipe', 'ignore'] };
+        try {
+            const dir = lstatSync(fPath).isDirectory() ? fPath : path.dirname(fPath);
+
+            // Branch — symbolic-ref fails on detached HEAD; fall back to short SHA.
+            let branch = '';
+            try {
+                branch = execSync(`git -C "${dir}" symbolic-ref --short HEAD`, opts).trim();
+            } catch {
+                try {
+                    branch = execSync(`git -C "${dir}" rev-parse --short HEAD`, opts).trim();
+                } catch { /* empty repo */ }
+            }
+
+            // Sparkline + commit count
+            const since = `${SPARKLINE_WEEKS * 7} days ago`;
+            const logOut = execSync(
+                `git -C "${dir}" log --since="${since}" --no-merges --format=%cs`, opts
+            );
+            const dates = logOut.trim().split('\n').filter(Boolean);
+            const bins = new Array(SPARKLINE_WEEKS).fill(0);
+            for (const d of dates) {
+                const t = Date.parse(d);
+                if (isNaN(t)) continue;
+                const ageDays = Math.floor((now - t) / 86400000);
+                const weekIdx = SPARKLINE_WEEKS - 1 - Math.floor(ageDays / 7);
+                if (weekIdx >= 0 && weekIdx < SPARKLINE_WEEKS) bins[weekIdx]++;
+            }
+            const commits = dates.length;
+
+            // Dirty file count — porcelain v1 is one line per changed/untracked file.
+            let dirty = 0;
+            try {
+                const status = execSync(`git -C "${dir}" status --porcelain`, opts);
+                dirty = status.split('\n').filter(Boolean).length;
+            } catch { /* skip */ }
+
+            const stats: GitStats = { sparkline: bins, branch, commits, dirty };
+            statsCache.set(fPath, { data: stats, ts: now });
+            return stats;
+        } catch {
+            statsCache.set(fPath, { data: null, ts: now });
+            return null;
+        }
+    }
+
+    // Recents — VS Code's internal "recently opened" list. Slim chips above
+    // the groups. We only show folder-style entries (workspaces, single
+    // folders); files are skipped.
+    const RECENTS_LIMIT = 8;
+
+    async function getRecents(): Promise<RecentItem[]> {
+        try {
+            const result: any = await vscode.commands.executeCommand('_workbench.getRecentlyOpened');
+            if (!result || !Array.isArray(result.workspaces)) return [];
+            const items: RecentItem[] = [];
+            for (const w of result.workspaces) {
+                // Single folder: w.folderUri. Multi-root workspace file: w.workspace.configPath.
+                const uri: any = w.folderUri || (w.workspace && w.workspace.configPath);
+                if (!uri) continue;
+                const fsPath: string | undefined = uri.fsPath ?? (typeof uri === 'string' ? uri : undefined) ?? (uri.path && uri.scheme === 'file' ? uri.path : undefined);
+                if (!fsPath) continue;
+                const name: string = w.label || path.basename(fsPath);
+                items.push({ path: fsPath, name });
+                if (items.length >= RECENTS_LIMIT) break;
+            }
+            return items;
+        } catch {
+            return [];
+        }
+    }
+
+    function buildGitStatsMap(groups: Group[]): Record<string, GitStats> {
+        const out: Record<string, GitStats> = {};
+        for (const g of groups) {
+            for (const p of g.projects) {
+                if (p.isGitRepo && p.path) {
+                    const stats = getGitStats(p.path);
+                    if (stats) out[p.id] = stats;
+                }
+            }
+        }
+        return out;
     }
 
     function getGroupsTempFilePath(): string {

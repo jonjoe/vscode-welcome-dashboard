@@ -8,7 +8,7 @@ export default abstract class BaseService {
     }
 
     get configurationSection(): vscode.WorkspaceConfiguration {
-        return vscode.workspace.getConfiguration('dashboard');
+        return vscode.workspace.getConfiguration('welcomeDashboard');
     }
 
     useSettingsStorage(): boolean {

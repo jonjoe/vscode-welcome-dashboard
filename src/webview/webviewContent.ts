@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
+import { homedir } from 'os';
 
 import {
     Project,
@@ -7,9 +8,26 @@ import {
     getRemoteType,
     ProjectRemoteType,
     DashboardInfos,
+    GitStats,
 } from '../models';
 import { FITTY_OPTIONS, INBUILT_COLOR_DEFAULTS, REMOTE_REGEX } from '../constants';
 import * as Icons from './webviewIcons';
+
+const HOME = homedir();
+
+function tildifyPath(p: string): string {
+    if (!p) return p;
+    if (HOME && (p === HOME || p.startsWith(HOME + path.sep))) {
+        return '~' + p.slice(HOME.length);
+    }
+    return p;
+}
+
+function escapeHtml(s: string): string {
+    return s.replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    } as Record<string, string>)[c]);
+}
 
 export function getSidebarContent() {
     return `
@@ -86,6 +104,7 @@ export function getDashboardContent(
         <div class="filter-wrapper">
             <span class="search-icon"/>${Icons.search}</span><input type="search" id="filter" aria-label="Filter Projects"><span id="clear" class="clear-search-icon"/>${Icons.remove}</span>
         </div>
+        ${getRecentsSection(infos)}
         <div class="">
             <div class="groups-wrapper ${!infos.config.displayProjectPath ? 'hide-project-path' : ''
         }">
@@ -114,10 +133,22 @@ export function getDashboardContent(
 
     <script>
         (function() {
-            fitty('.project-header', ${JSON.stringify(FITTY_OPTIONS)});
+            // Fitty disabled — tiles are fixed-width with ellipsis on the name,
+            // we want consistent sizing not auto-resize per-tile. CSS controls the size.
 
-            window.vscode = acquireVsCodeApi();      
-            
+            window.vscode = acquireVsCodeApi();
+
+            // Recents chip click handler — separate from the project tile
+            // event chain because chips are outside the groups DOM.
+            document.addEventListener('click', function(e) {
+                var chip = e.target.closest && e.target.closest('.recent-chip');
+                if (!chip) return;
+                var p = chip.getAttribute('data-path');
+                if (p) {
+                    window.vscode.postMessage({ type: 'open-recent', path: p });
+                }
+            });
+
             window.onload = () => {
                 initProjects();
                 initDnD();
@@ -181,16 +212,23 @@ function getProjectDiv(project: Project, infos: DashboardInfos) {
     var borderStyle = `background: ${project.color};`;
     var remoteType = getRemoteType(project);
     var trimmedPath = (project.path || '').replace(REMOTE_REGEX, '');
+    var displayPath = tildifyPath(trimmedPath);
     var lowerName = (project.name || '').toLowerCase();
+    var description = (project.description || '').trim();
 
     var isRemote = remoteType !== ProjectRemoteType.None;
     var remoteExError = isRemote && !infos.relevantExtensionsInstalls.remoteSSH;
+
+    var stats = infos.gitStats?.[project.id];
+    var sparklineSvg = renderSparkline(stats?.sparkline, project.color);
+    var statsRow = stats ? renderStatsRow(stats) : '';
 
     return `
 <div class="project-container">
     <div class="project" data-id="${project.id}" data-name="${lowerName}"${isRemote ? 'data-is-remote' : ''
         }>
         <div class="project-border" style="${borderStyle}"></div>
+        ${sparklineSvg}
         <div class="project-actions-wrapper">
             <div class="project-actions">
                 <span data-action="color" title="Edit Color">${Icons.palette
@@ -206,6 +244,9 @@ function getProjectDiv(project: Project, infos: DashboardInfos) {
                 ${project.name}
             </h2>
         </div>
+        ${description
+            ? `<div class="project-description-wrap"><p class="project-description" title="${escapeHtml(description)}">${escapeHtml(description)}</p></div>`
+            : ''}
         <p class="project-path-info">
             ${isRemote
             ? `<span class="remote-icon ${remoteExError ? 'error-icon' : ''
@@ -221,10 +262,11 @@ function getProjectDiv(project: Project, infos: DashboardInfos) {
         }
             <span class="project-path" title="${trimmedPath}">
                 <span class="path-text">
-                    ${trimmedPath}
+                    ${displayPath}
                 </span>
             </span>
         </p>
+        ${statsRow}
     </div>
 </div>`;
 }
@@ -358,4 +400,64 @@ function getMediaResource(
     resource = webview.asWebviewUri(resource);
 
     return resource;
+}
+
+// Render a faint background bar-sparkline of commit history for one tile.
+// `bins` comes from the extension side (12 weekly counts, oldest -> newest).
+// Returns empty string if there's nothing to show.
+// Stats row for git-backed projects: branch · commits (in sparkline window)
+// · dirty file count. The dirty count is suppressed when 0; an amber dot
+// appears next to it when > 0 as a quiet "you have unsaved work here" signal.
+function renderStatsRow(stats: GitStats): string {
+    const parts: string[] = [];
+    if (stats.branch) {
+        parts.push(`<span class="stat stat-branch" title="Current branch">${escapeHtml(stats.branch)}</span>`);
+    }
+    if (stats.commits > 0) {
+        parts.push(`<span class="stat stat-commits" title="${stats.commits} commits in the last 12 weeks">${stats.commits}c</span>`);
+    }
+    if (stats.dirty > 0) {
+        parts.push(`<span class="stat stat-dirty" title="${stats.dirty} uncommitted file${stats.dirty === 1 ? '' : 's'}"><span class="stat-dot"></span>${stats.dirty}</span>`);
+    }
+    if (!parts.length) return '';
+    return `<p class="project-stats">${parts.join('<span class="stat-sep">·</span>')}</p>`;
+}
+
+function getRecentsSection(infos: DashboardInfos): string {
+    const recents = infos.recents || [];
+    if (!recents.length) return '';
+    const chips = recents.map(r => {
+        const tildified = tildifyPath(r.path);
+        return `<div class="recent-chip" data-action="open-recent" data-path="${escapeHtml(r.path)}" data-nodrag title="${escapeHtml(tildified)}">
+    <span class="recent-chip-name">${escapeHtml(r.name)}</span>
+    <span class="recent-chip-path">${escapeHtml(tildified)}</span>
+</div>`;
+    }).join('\n');
+    return `
+<section class="recents-section">
+    <div class="recents-title">Recent</div>
+    <div class="recents-list">
+        ${chips}
+    </div>
+</section>`;
+}
+
+function renderSparkline(bins: number[] | undefined, color: string): string {
+    if (!bins || !bins.length) return '';
+    const max = Math.max(...bins);
+    if (max <= 0) return '';
+    const w = 100;
+    const h = 30;
+    const gap = 1.4;                // visual breathing between bars
+    const barW = w / bins.length - gap;
+    const baselineH = 1.2;          // empty bins still show a thin floor — reads as a chart, not random blocks
+    const bars = bins.map((b, i) => {
+        const dataH = (b / max) * (h - baselineH);
+        const barH = dataH + baselineH;
+        const x = i * (barW + gap);
+        const y = h - barH;
+        const opacityAttr = b > 0 ? '' : ' opacity="0.35"';
+        return `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${barW.toFixed(2)}" height="${barH.toFixed(2)}" rx="0.6" style="fill: ${color};"${opacityAttr}/>`;
+    }).join('');
+    return `<svg class="sparkline" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${bars}</svg>`;
 }

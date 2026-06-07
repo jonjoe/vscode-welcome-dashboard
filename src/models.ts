@@ -25,6 +25,7 @@ export class Project {
     name: string;
     path: string;
     color: string;
+    description?: string;
     isGitRepo = false;
 
     constructor(name: string, path: string) {
@@ -75,10 +76,24 @@ export interface GroupOrder {
     projectIds: string[];
 }
 
+export interface RecentItem {
+    path: string;
+    name: string;
+}
+
+export interface GitStats {
+    sparkline: number[];     // weekly bins, oldest -> newest
+    branch: string;          // current branch name or short SHA if detached
+    commits: number;         // commits in the sparkline window (sum of bins)
+    dirty: number;           // count of uncommitted files (working tree + index + untracked)
+}
+
 export interface DashboardInfos {
     relevantExtensionsInstalls: { remoteSSH },
     config: vscode.WorkspaceConfiguration,
     otherStorageHasData: boolean,
+    gitStats?: Record<string, GitStats>,
+    recents?: RecentItem[],
 }
 
 export enum ProjectPathType {

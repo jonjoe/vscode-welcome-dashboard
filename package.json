@@ -1,9 +1,9 @@
 {
-    "name": "vscode-dashboard",
-    "displayName": "Project Dashboard",
-    "description": "Organize your workspaces in a speed-dial manner.",
-    "version": "2.6.0",
-    "publisher": "kruemelkatze",
+    "name": "vscode-welcome-dashboard",
+    "displayName": "Welcome Dashboard",
+    "description": "Custom welcome dashboard for VS Code (fork of kruemelkatze/vscode-dashboard).",
+    "version": "0.3.0",
+    "publisher": "jonjoe",
     "icon": "media/extension_icon.png",
     "engines": {
         "vscode": "^1.51.0"
@@ -21,7 +21,7 @@
     "main": "./dist/dashboard",
     "repository": {
         "type": "git",
-        "url": "https://github.com/Kruemelkatze/vscode-dashboard.git"
+        "url": "https://github.com/jonjoe/vscode-welcome-dashboard.git"
     },
     "capabilities": {
         "untrustedWorkspaces": {
@@ -31,90 +31,90 @@
     "contributes": {
         "commands": [
             {
-                "command": "dashboard.open",
-                "title": "Project Dashboard: Open"
+                "command": "welcomeDashboard.open",
+                "title": "Welcome Dashboard: Open"
             },
             {
-                "command": "dashboard.addGroup",
-                "title": "Project Dashboard: Add Group"
+                "command": "welcomeDashboard.addGroup",
+                "title": "Welcome Dashboard: Add Group"
             },
             {
-                "command": "dashboard.removeGroup",
-                "title": "Project Dashboard: Remove Group"
+                "command": "welcomeDashboard.removeGroup",
+                "title": "Welcome Dashboard: Remove Group"
             },
             {
-                "command": "dashboard.addProject",
-                "title": "Project Dashboard: Add Project"
+                "command": "welcomeDashboard.addProject",
+                "title": "Welcome Dashboard: Add Project"
             },
             {
-                "command": "dashboard.removeProject",
-                "title": "Project Dashboard: Remove Project"
+                "command": "welcomeDashboard.removeProject",
+                "title": "Welcome Dashboard: Remove Project"
             },
             {
-                "command": "dashboard.editProjects",
-                "title": "Project Dashboard: Edit Projects"
+                "command": "welcomeDashboard.editProjects",
+                "title": "Welcome Dashboard: Edit Projects"
             },
             {
-                "command": "dashboard.addProjectsFromFolder",
-                "title": "Project Dashboard: Add Projects from Folder"
+                "command": "welcomeDashboard.addProjectsFromFolder",
+                "title": "Welcome Dashboard: Add Projects from Folder"
             }
         ],
         "keybindings": [
             {
-                "command": "dashboard.open",
+                "command": "welcomeDashboard.open",
                 "key": "ctrl+f1",
                 "mac": "cmd+f1"
             }
         ],
         "configuration": {
             "type": "object",
-            "title": "Project Dashboard",
+            "title": "Welcome Dashboard",
             "properties": {
-                "dashboard.projectData": {
+                "welcomeDashboard.projectData": {
                     "type": [
                         "array",
                         "null"
                     ],
-                    "markdownDescription": "Stores the dashboard data if the ```dashboard.storeProjectsInSettings``` option is set to ```true```. The raw data can be edited by using the command ```Dashboard: Edit Projects```.",
+                    "markdownDescription": "Stores the dashboard data if the ```welcomeDashboard.storeProjectsInSettings``` option is set to ```true```. The raw data can be edited by using the command ```Welcome Dashboard: Edit Projects```.",
                     "default": null
                 },
-                "dashboard.searchIsActiveByDefault": {
+                "welcomeDashboard.searchIsActiveByDefault": {
                     "type": "boolean",
                     "default": true
                 },
-                "dashboard.customCss": {
+                "welcomeDashboard.customCss": {
                     "type": "string",
                     "markdownDescription": "Custom CSS rules to be injected into the dashboard can be placed here. Note that this will not be sanitized!",
                     "default": null
                 },
-                "dashboard.recentColors": {
+                "welcomeDashboard.recentColors": {
                     "type": "array",
-                    "markdownDescription": "Stores the recently used colors if the ```dashboard.storeProjectsInSettings``` option is set to ```true```.",
+                    "markdownDescription": "Stores the recently used colors if the ```welcomeDashboard.storeProjectsInSettings``` option is set to ```true```.",
                     "default": null
                 },
-                "dashboard.storeProjectsInSettings": {
+                "welcomeDashboard.storeProjectsInSettings": {
                     "type": "boolean",
                     "default": false,
                     "markdownDescription": "If set to ```true```, the dashboard data is saved in the user settings and can be synced using the ```Settings Sync``` extension to multiple devices. NOTE: This disables the possibility of having varying dashboard data on these devices. **(VSCode restart required)**"
                 },
-                "dashboard.displayProjectPath": {
+                "welcomeDashboard.displayProjectPath": {
                     "type": "boolean",
                     "default": true
                 },
-                "dashboard.prependVscodeUrlToWslRemotes": {
+                "welcomeDashboard.prependVscodeUrlToWslRemotes": {
                     "type": "boolean",
                     "default": true
                 },
-                "dashboard.projectTileWidth": {
+                "welcomeDashboard.projectTileWidth": {
                     "description": "In px, default: 350",
                     "type": "number",
                     "default": 350
                 },
-                "dashboard.recentColorsToRemember": {
+                "welcomeDashboard.recentColorsToRemember": {
                     "type": "number",
                     "default": 15
                 },
-                "dashboard.openOnStartup": {
+                "welcomeDashboard.openOnStartup": {
                     "type": "string",
                     "default": "empty workspace",
                     "markdownDescription": "Note: The ```empty workspace``` option takes only effect if [Workbench: Startup Editor](#workbench.startupEditor) is to ```none``` or a ```welcomePage``` option.",
@@ -124,47 +124,47 @@
                         "never"
                     ]
                 },
-                "dashboard.showAddGroupButtonTile": {
+                "welcomeDashboard.showAddGroupButtonTile": {
                     "type": "boolean",
-                    "markdownDescription": "If set to ```false```, the '+ New Group' tile is hidden. Groups can be added by using the Command Palette (default ```F1```) with 'dashboard: Add Group' action. The dashboard needs to be refreshed for the changes to take effect.",
+                    "markdownDescription": "If set to ```false```, the '+ New Group' tile is hidden. Groups can be added by using the Command Palette (default ```F1```) with 'Welcome Dashboard: Add Group' action. The dashboard needs to be refreshed for the changes to take effect.",
                     "default": true
                 },
-                "dashboard.showAddProjectButtonTile": {
+                "welcomeDashboard.showAddProjectButtonTile": {
                     "type": "boolean",
                     "markdownDescription": "If set to ```false```, the dedicated '+' tile is hidden inside groups. Projects can be added by using the actions when hovering the group name. The dashboard needs to be refreshed for the changes to take effect.",
                     "default": true
                 },
-                "dashboard.customProjectCardBackground": {
+                "welcomeDashboard.customProjectCardBackground": {
                     "type": "string",
                     "default": null
                 },
-                "dashboard.customProjectNameColor": {
+                "welcomeDashboard.customProjectNameColor": {
                     "type": "string",
                     "default": null
                 },
-                "dashboard.customProjectPathColor": {
+                "welcomeDashboard.customProjectPathColor": {
                     "type": "string",
                     "default": null
                 }
             }
         },
         "views": {
-            "project-dashboard": [
+            "welcome-dashboard": [
                 {
                     "type": "webview",
-                    "id": "projectDashboard.dashboard",
-                    "name": "Project Dashboard",
+                    "id": "welcomeDashboard.dashboard",
+                    "name": "Welcome Dashboard",
                     "icon": "media/icon.svg",
                     "visibility": "visible",
-                    "contextualTitle": "Project Dashboard"
+                    "contextualTitle": "Welcome Dashboard"
                 }
             ]
         },
         "viewsContainers": {
             "activitybar": [
                 {
-                    "id": "project-dashboard",
-                    "title": "Project Dashboard",
+                    "id": "welcome-dashboard",
+                    "title": "Welcome Dashboard",
                     "icon": "media/icon.svg"
                 }
             ]

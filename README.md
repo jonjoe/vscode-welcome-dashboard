@@ -1,48 +1,56 @@
-# VSCode Project Dashboard
+# Welcome Dashboard
 
-**VSCode Project Dashboard** is a Visual Studio Code extension that lets you organize your projects in a speed-dial like manner. Pin your frequently visited **folders**, **files**, and **SSH remotes** onto a dashboard to access them quickly.
+A compact, high-contrast dashboard for VS Code. Tiles for your projects, a slim row of recently opened folders, and per-repo git signal (branch, commits in the last 12 weeks, uncommitted files) rendered as a tile-coloured sparkline background.
 
-![demo-screenshot](screenshot5.png)
+Fork of [`kruemelkatze/vscode-dashboard`](https://github.com/Kruemelkatze/vscode-dashboard) — repackaged, redesigned, and extended.
 
-<img width="200" alt="Screenshot 2" src="screenshot2.png">    <img width="200" alt="Screenshot 3" src="screenshot3.png">    <img width="200" alt="Screenshot 4" src="screenshot4.png">
+## What's different from upstream
 
-## Usage
+- **Compact tiles.** 220px wide, 124px tall, 4-5 across at a typical window width. Tile shape is consistent across all projects (no auto-fit growth).
+- **High-contrast styling** tuned for low-vision use — pure black background, JetBrains Mono path text, heavier name weight, kill ligatures and italics.
+- **Colour as a 4px left edge** instead of a full-width top stripe.
+- **Optional descriptions** per project (prompted in Add/Edit, or set via `Welcome Dashboard: Edit Projects`).
+- **Tildified paths** — `~/Projects/Wyrd` instead of `/Users/<you>/Projects/Wyrd`. Full path stays in the hover title.
+- **Commit sparkline as tile background** — 12 weekly bins of commit counts, tinted by the tile's accent colour, baseline for weeks with zero commits.
+- **Per-repo stats row** — current branch · commits in window · amber dot + count of uncommitted files (hidden when clean).
+- **Recents row above groups** — slim chip-style cards drawn from VS Code's recently-opened list. Click to open.
 
-The dashboard is a dedicated UI that can be opened using a command or **_ctrl + F1_** and configured to open automatically. Clicking a project opens it in the current window, while **_ctrl + click_** (**_cmd + click_** on Mac) opens it in a new window.
+All extension/command/setting IDs are renamed to `welcomeDashboard.*` so this can coexist with the upstream extension if both are installed (though you'd want only one).
 
-Projects are separated into groups and can be assigned a color to find them quickly. Managing the groups and projects is done **directly on the dashboard**.
+## Install
 
-## Good to know
--   You can **edit** and **reorder** projects and groups directly on the dashboard.
--   **Emojis** may (or may not, depending on your preference) be good icons for projects. You can add them by pressing WIN + . (under Windows) while naming the project.
--   You can use **gradients** as project color, via CSS Gradient functions like linear-gradient and radial-gradient.
--   Only **colors** defined by the theme were used. So the dashboard should always blend nicely into your VSCode design. If not, you can customize them in the settings.
--   The extension automatically detects if a project is a **Git repository**. If so, this is indicated by an icon.
--   The filter option can be toggled by **ctrl + f** or disabled via settings.
+This isn't published to the VS Code Marketplace. Build a `.vsix` and install locally:
 
-## Configuration
+```bash
+npm install
+npx webpack --mode production
+npx gulp --production
+npx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository
+code --install-extension vscode-welcome-dashboard-*.vsix --force
+```
 
-The dashboard can be configured and customized using the VSCode configuration:
+Reload VS Code; the dashboard opens on launch (when no folder is loaded) or via `cmd-shift-P → Welcome Dashboard: Open`.
 
--   Projects are stored in the globalState by default (saved on the machine) but can be set to be saved in the settings (to be synced via [Settings Sync](https://marketplace.visualstudio.com/items?itemName=Shan.code-settings-sync)) instead. Note that by doing so, you remove the possibility of having different dashboards on your synced devices.
--   Startup behavior (open always, on empty editor, or never)
--   Placement of '+' buttons
--   Visibility of project path
--   Project tile size
--   Filter option's default visibility
--   Colors (see below)
+## Settings
 
-By default, the dashboard uses only colors defined by the theme, which was tested against all default themes. If you use a custom theme and see the dashboard's colors unfit, you can change them in the settings (Settings > Dashboard). Following settings can be changed to any CSS color (name, hex, rgba, hsl, var) or left empty (for default):
+| Setting | Default | Notes |
+|---|---|---|
+| `welcomeDashboard.openOnStartup` | `"empty workspace"` | `"always"`, `"empty workspace"`, or `"never"`. |
+| `welcomeDashboard.displayProjectPath` | `true` | Show the path under each project name. |
+| `welcomeDashboard.storeProjectsInSettings` | `false` | If `true`, tile data syncs via Settings Sync; if `false`, lives in the extension's globalState. |
+| `welcomeDashboard.customCss` | `""` | Extra CSS injected into the dashboard webview. Unsanitised. |
 
--   Project Card Background
--   Project Name Color
--   Project Path Color
+All upstream settings are preserved under the `welcomeDashboard.*` namespace.
 
-## Changelog
+## Commands
 
-[View Changelog](CHANGELOG.md)
+| Command | Default keybinding |
+|---|---|
+| `Welcome Dashboard: Open` | `cmd-F1` |
+| `Welcome Dashboard: Add Project` | — |
+| `Welcome Dashboard: Edit Projects` (raw JSON) | — |
+| `Welcome Dashboard: Add Group` / `Remove Group` / `Edit Project` / etc. | — |
 
-## Acknowledgements
+## License
 
--   Special thanks to [Font Awesome](http://fontawesome.io) [(License)](https://fontawesome.com/license) for the icons used in the dashboard.
--   The color names are generated using the [Name that Color](http://chir.ag/projects/name-that-color/#6195ED) library.
+MIT, inheriting the upstream license. See `LICENSE.md`. The upstream project is © `kruemelkatze`; modifications in this fork are © `jonjoe`.
